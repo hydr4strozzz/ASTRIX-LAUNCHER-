@@ -1,0 +1,47 @@
+name: Build ASTRIX LAUNCHER APK & ZIP
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Package APK into ZIP
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/ASTRIX-LAUNCHER-v1.0.0.apk
+          cd dist && zip -j ASTRIX-LAUNCHER-v1.0.0.zip ASTRIX-LAUNCHER-v1.0.0.apk
+
+      - name: Upload APK and ZIP Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: astrix-launcher-release
+          path: |
+            dist/ASTRIX-LAUNCHER-v1.0.0.apk
+            dist/ASTRIX-LAUNCHER-v1.0.0.zip
