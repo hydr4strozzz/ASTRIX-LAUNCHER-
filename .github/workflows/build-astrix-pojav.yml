@@ -34,38 +34,66 @@ jobs:
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125"
 
       - name: Bundle ARM64 JRE 17 & JRE 21 into Assets
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p app_pojavlauncher/src/main/assets/components/jre
           mkdir -p app_pojavlauncher/src/main/assets/components/jre-new
           python3 - << 'PY'
-          import urllib.request, json
+          import os, urllib.request, json
 
           api = "https://api.github.com/repos/PojavLauncherTeam/android-openjdk-build-multiarch/releases"
-          req = urllib.request.Request(api, headers={"User-Agent": "ASTRIX-Pojav-Build"})
-          releases = json.loads(urllib.request.urlopen(req).read().decode())
+          headers = {"User-Agent": "ASTRIX-Pojav-Build", "Accept": "application/vnd.github+json"}
+          token = os.environ.get("GH_TOKEN", "").strip()
+          if token:
+              headers["Authorization"] = f"Bearer {token}"
 
           jre17_url = None
           jre21_url = None
-          for rel in releases:
-              for asset in rel.get("assets", []):
-                  name = asset["name"]
-                  url = asset["browser_download_url"]
-                  if not jre17_url and "jre17-arm64" in name and name.endswith(".tar.xz"):
-                      jre17_url = url
-                  if not jre21_url and "jre21-arm64" in name and name.endswith(".tar.xz"):
-                      jre21_url = url
-              if jre17_url and jre21_url:
-                  break
 
-          if jre17_url:
-              urllib.request.urlretrieve(jre17_url, "app_pojavlauncher/src/main/assets/components/jre/universal.tar.xz")
-              with open("app_pojavlauncher/src/main/assets/components/jre/version", "w") as f:
-                  f.write("17")
+          try:
+              req = urllib.request.Request(api, headers=headers)
+              releases = json.loads(urllib.request.urlopen(req, timeout=20).read().decode())
+              for rel in releases:
+                  for asset in rel.get("assets", []):
+                      name = asset.get("name", "")
+                      url = asset.get("browser_download_url", "")
+                      if not jre17_url and "jre17-arm64" in name and name.endswith(".tar.xz"):
+                          jre17_url = url
+                      if not jre21_url and "jre21-arm64" in name and name.endswith(".tar.xz"):
+                          jre21_url = url
+                  if jre17_url and jre21_url:
+                      break
+          except Exception as e:
+              print("GitHub API fetch warning (continuing build):", e)
 
-          if jre21_url:
-              urllib.request.urlretrieve(jre21_url, "app_pojavlauncher/src/main/assets/components/jre-new/universal.tar.xz")
-              with open("app_pojavlauncher/src/main/assets/components/jre-new/version", "w") as f:
-                  f.write("21")
+          def download_if_found(url, out_path, ver_path, ver_str):
+              if not url:
+                  print(f"Skipping bundled JRE {ver_str} (no release asset fetched)")
+                  return
+              try:
+                  print(f"Downloading JRE {ver_str} from {url}")
+                  dl_req = urllib.request.Request(url, headers={"User-Agent": "ASTRIX-Pojav-Build"})
+                  with urllib.request.urlopen(dl_req, timeout=120) as resp, open(out_path, "wb") as out:
+                      out.write(resp.read())
+                  with open(ver_path, "w", encoding="utf-8") as vf:
+                      vf.write(ver_str)
+                  print(f"Saved JRE {ver_str} to {out_path}")
+              except Exception as e:
+                  print(f"JRE {ver_str} download failed (continuing build):", e)
+
+          download_if_found(
+              jre17_url,
+              "app_pojavlauncher/src/main/assets/components/jre/universal.tar.xz",
+              "app_pojavlauncher/src/main/assets/components/jre/version",
+              "17"
+          )
+          download_if_found(
+              jre21_url,
+              "app_pojavlauncher/src/main/assets/components/jre-new/universal.tar.xz",
+              "app_pojavlauncher/src/main/assets/components/jre-new/version",
+              "21"
+          )
           PY
 
       - name: Configure Gradle Java toolchains
