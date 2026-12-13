@@ -1,4 +1,4 @@
-name: Build ASTRIX LAUNCHER (1.21.11 Ready + Bundled JRE)
+name: Build ASTRIX LAUNCHER (Pojav Java + Horizon UI)
 
 on:
   workflow_dispatch:
@@ -28,12 +28,12 @@ jobs:
           distribution: 'temurin'
           cache-toolchains: true
 
-      - name: Install Android NDK & Build Tools
+      - name: Install Android SDK & NDK
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125"
 
-      - name: Bundle JRE 17 & JRE 21 Runtimes into Assets
+      - name: Bundle ARM64 JRE 17 & JRE 21 into Assets
         run: |
           mkdir -p app_pojavlauncher/src/main/assets/components/jre
           mkdir -p app_pojavlauncher/src/main/assets/components/jre-new
@@ -41,7 +41,7 @@ jobs:
           import urllib.request, json
 
           api = "https://api.github.com/repos/PojavLauncherTeam/android-openjdk-build-multiarch/releases"
-          req = urllib.request.Request(api, headers={"User-Agent": "ASTRIX-Build"})
+          req = urllib.request.Request(api, headers={"User-Agent": "ASTRIX-Pojav-Build"})
           releases = json.loads(urllib.request.urlopen(req).read().decode())
 
           jre17_url = None
@@ -57,20 +57,18 @@ jobs:
               if jre17_url and jre21_url:
                   break
 
-          print("Downloading JRE 17:", jre17_url)
           if jre17_url:
               urllib.request.urlretrieve(jre17_url, "app_pojavlauncher/src/main/assets/components/jre/universal.tar.xz")
               with open("app_pojavlauncher/src/main/assets/components/jre/version", "w") as f:
                   f.write("17")
 
-          print("Downloading JRE 21:", jre21_url)
           if jre21_url:
               urllib.request.urlretrieve(jre21_url, "app_pojavlauncher/src/main/assets/components/jre-new/universal.tar.xz")
               with open("app_pojavlauncher/src/main/assets/components/jre-new/version", "w") as f:
                   f.write("21")
           PY
 
-      - name: Configure Gradle Java toolchain paths
+      - name: Configure Gradle Java toolchains
         run: |
           JAVA8_HOME=$(find /usr/lib/jvm -maxdepth 1 -name "*8*" -type d | head -n 1)
           [ -z "$JAVA8_HOME" ] && JAVA8_HOME="$JAVA_HOME_8_X64"
@@ -78,23 +76,22 @@ jobs:
           echo "org.gradle.java.installations.auto-download=false" >> gradle.properties
           [ -n "$JAVA8_HOME" ] && echo "org.gradle.java.installations.paths=$JAVA8_HOME" >> gradle.properties
 
-      - name: Grant execute permission to gradlew
-        run: chmod +x gradlew
-
-      - name: Build ASTRIX LAUNCHER Debug APK
-        run: ./gradlew assembleDebug --no-daemon
+      - name: Build Debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
 
       - name: Package APK & ZIP
         run: |
           mkdir -p dist
-          APK_PATH=$(find . -name "*.apk" | head -n 1)
-          cp "$APK_PATH" dist/ASTRIX-LAUNCHER-1.21.11.apk
+          APK_FILE=$(find . -path "*/outputs/apk/*" -name "*.apk" | head -n 1)
+          cp "$APK_FILE" dist/ASTRIX-LAUNCHER-1.21.11.apk
           cd dist && zip -j ASTRIX-LAUNCHER-1.21.11.zip ASTRIX-LAUNCHER-1.21.11.apk
 
       - name: Upload APK and ZIP Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ASTRIX-LAUNCHER-RELEASE
+          name: ASTRIX-LAUNCHER-POJAV-RELEASE
           path: |
             dist/ASTRIX-LAUNCHER-1.21.11.apk
             dist/ASTRIX-LAUNCHER-1.21.11.zip

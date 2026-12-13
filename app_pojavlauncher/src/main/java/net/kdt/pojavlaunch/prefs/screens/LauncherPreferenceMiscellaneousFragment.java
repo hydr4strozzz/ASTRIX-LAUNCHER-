@@ -13,7 +13,7 @@ public class LauncherPreferenceMiscellaneousFragment extends LauncherPreferenceF
     @Override
     public void onCreatePreferences(Bundle b, String str) {
         addPreferencesFromResource(R.xml.pref_misc);
-        Preference driverPreference = requirePreference("zinkPreferSystemDriver");
+        Preference driverPreference = requirePreference("opengles3_desktopglPreferSystemDriver");
         PackageManager packageManager = driverPreference.getContext().getPackageManager();
         boolean supportsTurnip = Tools.checkVulkanSupport(packageManager) && GLInfoUtils.getGlInfo().isAdreno();
         driverPreference.setVisible(supportsTurnip);

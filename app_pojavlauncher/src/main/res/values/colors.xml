@@ -12,4 +12,7 @@
 
     <color name="primary_text">#FFFFFF</color>
     <color name="secondary_text">#B2B2B2</color>
+    <color name="surface_card">#131822</color>
+    <color name="accent_primary">#EF233C</color>
+    <color name="text_primary">#F8FAFC</color>
 </resources>
